@@ -33,10 +33,12 @@ def _db_path() -> Path:
 
 
 @contextmanager
-def _connect() -> Iterator[sqlite3.Connection]:
+def _connect(*, initialize: bool = False) -> Iterator[sqlite3.Connection]:
     path = _db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path)
+    if initialize:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    mode = 'rwc' if initialize else 'rw'
+    connection = sqlite3.connect(path.resolve().as_uri() + '?mode=' + mode, uri=True)
     connection.row_factory = sqlite3.Row
     try:
         connection.execute("PRAGMA foreign_keys = ON")
@@ -47,7 +49,7 @@ def _connect() -> Iterator[sqlite3.Connection]:
 
 
 def initialize_database() -> None:
-    with _connect() as connection:
+    with _connect(initialize=True) as connection:
         connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """
@@ -358,3 +360,10 @@ __all__ = [
     "save_lead",
     "transition_lead",
 ]
+
+
+def check_storage() -> None:
+    with _connect() as connection:
+        connection.execute('SELECT id FROM leads LIMIT 0')
+        connection.execute('SELECT id FROM outbound_actions LIMIT 0')
+        connection.execute('SELECT request_key FROM intake_requests LIMIT 0')
