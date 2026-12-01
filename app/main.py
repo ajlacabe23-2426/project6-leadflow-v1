@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import os
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
@@ -55,6 +56,7 @@ from app.storage import (
     IdempotencyConflict,
     LeadNotFound,
     initialize_database,
+    check_storage,
     list_leads,
     save_lead,
     transition_lead,
@@ -95,6 +97,15 @@ async def validation_error_handler(_request, error: RequestValidationError) -> J
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "project6-leadflow"}
+
+
+@app.get("/ready")
+def readiness():
+    try:
+        check_storage()
+    except sqlite3.Error:
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return {"status": "ready"}
 
 
 @app.post("/api/leads", response_model=LeadRecord, status_code=201)
